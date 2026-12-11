@@ -30,7 +30,7 @@ JOINT_LIMITS: List[Tuple[float, float]] = [
     (-3.142, 3.142),
 ]
 
-APPROACH_OFFSET_Z = 0.14
+APPROACH_OFFSET_Z = 0.10
 PLACE_CLEARANCE_Z = 0.005
 MAX_GRASP_ATTEMPTS = 5
 SENSOR_SAMPLES = 5
@@ -200,7 +200,7 @@ def plan_joint_path(
 
 
 def move_along_path(
-    client: AtlasClient, path: List[List[float]], speed_scale: float = 0.8
+    client: AtlasClient, path: List[List[float]], speed_scale: float = 1.0
 ) -> None:
     """Execute a sequence of collision-free joint waypoints."""
     for q in path:
@@ -215,7 +215,7 @@ def move_linear_safe(
     client: AtlasClient,
     position: List[float],
     yaw: float,
-    speed_scale: float = 0.5,
+    speed_scale: float = 0.95,
 ) -> None:
     """Move TCP linearly to target pose."""
     res = client.move_to_pose(
@@ -238,7 +238,7 @@ def grasp_with_recovery(
     for attempt in range(1, MAX_GRASP_ATTEMPTS + 1):
         obj_pos, obj_yaw = read_filtered_object_pose(client, obj_id)
         grasp_pos = [obj_pos[0], obj_pos[1], obj_pos[2]]
-        move_linear_safe(client, grasp_pos, obj_yaw, speed_scale=0.45)
+        move_linear_safe(client, grasp_pos, obj_yaw, speed_scale=0.95)
 
         close_res = client.close_gripper()
         grip = client.inspect_gripper().get("data", {})
@@ -252,7 +252,7 @@ def grasp_with_recovery(
         )
         client.open_gripper()
         retract_pos = [obj_pos[0], obj_pos[1], obj_pos[2] + approach_z]
-        move_linear_safe(client, retract_pos, obj_yaw, speed_scale=0.5)
+        move_linear_safe(client, retract_pos, obj_yaw, speed_scale=0.95)
 
     raise RuntimeError(f"Failed to grasp {obj_id} after {MAX_GRASP_ATTEMPTS} attempts")
 
@@ -285,12 +285,12 @@ def run_mission(client: AtlasClient) -> None:
     path_to_pick = plan_joint_path(
         client, current_joints, q_pick_approach, current_pos, pick_approach, obj_yaw
     )
-    move_along_path(client, path_to_pick, speed_scale=0.85)
+    move_along_path(client, path_to_pick, speed_scale=1.0)
 
     # 2. Grasp with slip recovery and lift
     obj_pos, obj_yaw = grasp_with_recovery(client, obj_id, APPROACH_OFFSET_Z)
     lift_pos = [obj_pos[0], obj_pos[1], obj_pos[2] + APPROACH_OFFSET_Z]
-    move_linear_safe(client, lift_pos, obj_yaw, speed_scale=0.55)
+    move_linear_safe(client, lift_pos, obj_yaw, speed_scale=0.95)
 
     # 3. Plan collision-free path to destination approach
     state = client.get_robot_state()["data"]
@@ -307,11 +307,11 @@ def run_mission(client: AtlasClient) -> None:
     path_to_place = plan_joint_path(
         client, current_joints, q_place_approach, current_pos, place_approach, dest_yaw
     )
-    move_along_path(client, path_to_place, speed_scale=0.8)
+    move_along_path(client, path_to_place, speed_scale=1.0)
 
     # 4. Place, release, and retract
     place_pos = [dest_pos[0], dest_pos[1], dest_pos[2] + PLACE_CLEARANCE_Z]
-    move_linear_safe(client, place_pos, dest_yaw, speed_scale=0.45)
+    move_linear_safe(client, place_pos, dest_yaw, speed_scale=0.95)
 
     open_res = client.open_gripper()
     if not open_res.get("ok"):
@@ -319,7 +319,7 @@ def run_mission(client: AtlasClient) -> None:
             f"openGripper failed: {open_res.get('code')} - {open_res.get('message')}"
         )
 
-    move_linear_safe(client, place_approach, dest_yaw, speed_scale=0.55)
+    move_linear_safe(client, place_approach, dest_yaw, speed_scale=0.95)
 
     status = client.get_mission_status()["data"]
     print(

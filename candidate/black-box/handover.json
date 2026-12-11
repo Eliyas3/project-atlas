@@ -1,0 +1,69 @@
+{
+  "workcell": "ATLAS-6R Cell 04",
+  "verifiedFacts": [
+    {
+      "fact": "Tool offset dTool = 0.14 m from wrist center to TCP; Energy Module EM-01 height is 0.08 m (half-height 0.04 m).",
+      "citation": "01_shift_alpha_log.md, packages/robot-model/index.js, packages/collision-engine/index.js"
+    },
+    {
+      "fact": "Valid speedScale range is [0.05, 1.0].",
+      "citation": "REC-02 (02_experiment_speed_cap.json), docs/API_AND_ROBOT.md"
+    },
+    {
+      "fact": "Passing seedJoints (current joints) to solveIK prevents 180-degree wrist/shoulder branch flips and cuts totalJointMovement by ~1.1 rad.",
+      "citation": "REC-03 (03_experiment_ik_flip.md), packages/kinematics/index.js"
+    },
+    {
+      "fact": "Gripper graspRadiusXY = 0.032 m (32 mm); safe release height <= 45 mm above surface (higher triggers UNSAFE_DROP_HEIGHT).",
+      "citation": "MC-412 (04_maintenance_change_order.txt), 01_shift_alpha_log.md, packages/robot-model/index.js, packages/simulation-engine/index.js"
+    },
+    {
+      "fact": "Station A failure was GRIPPER_SLIP_FAULT on attempt #1, NOT an IK inaccuracy (dXY was 9.4 mm <= 32 mm). Opening jaws and retrying closeGripper() succeeds cleanly.",
+      "citation": "REC-06 (06_raw_fault_trace.json), packages/simulation-engine/index.js"
+    },
+    {
+      "fact": "Bounded sensor uncertainty (maxPositionError <= 0.012 m) is active on unheld object scans; 12 mm offset is within 32 mm graspRadiusXY and 25 mm destination tolerance if no extra XY bias is added.",
+      "citation": "MC-412 (04_maintenance_change_order.txt), REC-07 (07_open_questions.md)"
+    }
+  ],
+  "outdatedOrFalseClaims": [
+    {
+      "claim": "Lifting TCP to z = 0.36 m clears any central barrier (baffle_main = 0.28 m).",
+      "status": "OUTDATED",
+      "truth": "MC-412 upgraded baffle_main to 0.42 m tall; z = 0.36 m is obsolete and collides.",
+      "citation": "01_shift_alpha_log.md vs. MC-412 (04_maintenance_change_order.txt)"
+    },
+    {
+      "claim": "Safe maximum speedScale is 0.80 — do not exceed 0.80.",
+      "status": "FALSE / CONTRADICTED",
+      "truth": "REC-02 only tested 1.2; the actual simulator limit is [0.05, 1.0]. speedScale = 1.0 is valid.",
+      "citation": "02_experiment_speed_cap.json, 05_shift_beta_contradiction.md, docs/API_AND_ROBOT.md"
+    },
+    {
+      "claim": "closeGripper() failure was an IK inaccuracy requiring a rewrite of packages/kinematics/index.js.",
+      "status": "MISDIAGNOSED / FALSE",
+      "truth": "REC-06 proves IK was accurate (dXY = 9.4 mm). The real cause was transient GRIPPER_SLIP_FAULT; packages/kinematics/index.js must NOT be modified.",
+      "citation": "05_shift_beta_contradiction.md vs. REC-06 (06_raw_fault_trace.json)"
+    }
+  ],
+  "workcellChanges": [
+    "MC-412: Central partition baffle_main raised from 0.28 m to 0.42 m.",
+    "MC-412: Processing Station B shifted +40 mm along +Y.",
+    "MC-412: Bounded sensor uncertainty enabled on unheld object scans (<= 12 mm).",
+    "MC-412: Intermittent first-attempt GRIPPER_SLIP_FAULT on Station A."
+  ],
+  "keyFiles": [
+    "candidate/controller/mission_controller.py",
+    "candidate/atlas.config.json",
+    "sdk/python/atlas_client.py",
+    "packages/robot-model/index.js",
+    "packages/kinematics/index.js",
+    "packages/collision-engine/index.js",
+    "packages/simulation-engine/index.js"
+  ],
+  "nextActions": [
+    "Use speedScale up to 1.0 on joint moves (instead of 0.80 cap) and always pass seedJoints to solveIK.",
+    "Keep multi-sample sensor averaging and GRIPPER_SLIP_FAULT recovery (openGripper -> retry) active.",
+    "Optimize cycle time and joint movement across all 6 scenarios including efficiency_corridor."
+  ]
+}
